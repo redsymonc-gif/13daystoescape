@@ -1,0 +1,960 @@
+-- ESCAPE V6 | COMPLETE ONE FILE
+-- LocalScript inside StarterPlayer > StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- COLORS
+local BLACK = Color3.fromRGB(7,7,7)
+local PANEL = Color3.fromRGB(13,13,13)
+local BUTTON = Color3.fromRGB(23,23,23)
+local BUTTON_ON = Color3.fromRGB(38,38,38)
+local TEXT = Color3.fromRGB(185,185,185)
+local MUTED = Color3.fromRGB(75,75,75)
+
+-- CLEAN OLD GUI
+local old = playerGui:FindFirstChild("EscapeDarkEdition")
+if old then old:Destroy() end
+
+-- STATES
+local noclipEnabled = false
+local flyEnabled = false
+local infJumpEnabled = false
+local speedEnabled = false
+local playerESPEnabled = false
+local moneyESPEnabled = false
+local moneyListOpen = false
+
+local flyConnection
+local noclipConnection
+local jumpConnection
+
+local savedCollisions = {}
+local playerObjects = {}
+local moneyObjects = {}
+local moneyTargets = {}
+
+-- GUI ROOT
+local gui = Instance.new("ScreenGui")
+gui.Name = "EscapeDarkEdition"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 20
+gui.Parent = playerGui
+
+-- MAIN WINDOW
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(300,370)
+main.Position = UDim2.new(0.5,-150,0.5,-185)
+main.BackgroundColor3 = BLACK
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Parent = gui
+
+Instance.new("UICorner",main).CornerRadius = UDim.new(0,7)
+
+local outline = Instance.new("UIStroke")
+outline.Color = MUTED
+outline.Thickness = 1
+outline.Parent = main
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-45,0,34)
+title.Position = UDim2.fromOffset(10,0)
+title.BackgroundTransparency = 1
+title.Text = "E S C A P E"
+title.TextColor3 = TEXT
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = main
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(27,25)
+close.Position = UDim2.new(1,-33,0,5)
+close.BackgroundColor3 = BUTTON
+close.Text = "×"
+close.TextColor3 = TEXT
+close.Font = Enum.Font.GothamBold
+close.TextSize = 17
+close.Parent = main
+Instance.new("UICorner",close).CornerRadius = UDim.new(0,4)
+
+-- TABS
+local tabs = Instance.new("Frame")
+tabs.Size = UDim2.new(1,-16,0,30)
+tabs.Position = UDim2.fromOffset(8,37)
+tabs.BackgroundTransparency = 1
+tabs.Parent = main
+
+local function makeTab(label,x)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0.5,-4,1,0)
+    b.Position = UDim2.new(x,0,0,0)
+    b.BackgroundColor3 = BUTTON
+    b.BorderSizePixel = 0
+    b.Text = label
+    b.TextColor3 = TEXT
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.Parent = tabs
+    Instance.new("UICorner",b).CornerRadius = UDim.new(0,4)
+    return b
+end
+
+local mainTab = makeTab("MAIN",0)
+local tpTab = makeTab("VESPERTPS",0.5)
+
+-- DIVIDER
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1,-16,0,1)
+divider.Position = UDim2.fromOffset(8,73)
+divider.BackgroundColor3 = MUTED
+divider.BorderSizePixel = 0
+divider.Parent = main
+
+-- PAGES
+local function makePage()
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1,-16,1,-88)
+    page.Position = UDim2.fromOffset(8,81)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = MUTED
+    page.CanvasSize = UDim2.new(0,0,0,0)
+    page.Visible = false
+    page.Parent = main
+    return page
+end
+
+local mainPage = makePage()
+local tpPage = makePage()
+
+local function showPage(page)
+    mainPage.Visible = page == mainPage
+    tpPage.Visible = page == tpPage
+end
+
+mainTab.MouseButton1Click:Connect(function()
+    showPage(mainPage)
+end)
+
+tpTab.MouseButton1Click:Connect(function()
+    showPage(tpPage)
+end)
+
+showPage(mainPage)
+
+-- BUTTON HELPER
+local function makeButton(parent,label,callback,height)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1,0,0,height or 36)
+    b.BackgroundColor3 = BUTTON
+    b.BorderSizePixel = 0
+    b.Text = label
+    b.TextColor3 = TEXT
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.Parent = parent
+
+    Instance.new("UICorner",b).CornerRadius = UDim.new(0,5)
+
+    if callback then
+        b.MouseButton1Click:Connect(callback)
+    end
+
+    return b
+end
+
+-- CHARACTER HELPERS
+local function getCharacter()
+    return player.Character
+end
+
+local function getHumanoid()
+    local char = getCharacter()
+    return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot()
+    local char = getCharacter()
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+-- MAIN PAGE LAYOUT
+local mainLayout = Instance.new("UIListLayout")
+mainLayout.Padding = UDim.new(0,7)
+mainLayout.SortOrder = Enum.SortOrder.LayoutOrder
+mainLayout.Parent = mainPage
+
+local grid = Instance.new("Frame")
+grid.Size = UDim2.new(1,0,0,119)
+grid.BackgroundTransparency = 1
+grid.LayoutOrder = 1
+grid.Parent = mainPage
+
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.new(0.5,-4,0,35)
+gridLayout.CellPadding = UDim2.fromOffset(8,7)
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+gridLayout.Parent = grid
+
+local function updateMainCanvas()
+    mainPage.CanvasSize = UDim2.new(
+        0,0,0,mainLayout.AbsoluteContentSize.Y+10
+    )
+end
+
+mainLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateMainCanvas)
+
+-- NOCLIP
+local function setNoclip(enabled)
+    noclipEnabled = enabled
+
+    if noclipConnection then
+        noclipConnection:Disconnect()
+        noclipConnection = nil
+    end
+
+    if enabled then
+        noclipConnection = RunService.Stepped:Connect(function()
+            local char = getCharacter()
+            if not char then return end
+
+            for _,part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    if savedCollisions[part] == nil then
+                        savedCollisions[part] = part.CanCollide
+                    end
+                    part.CanCollide = false
+                end
+            end
+        end)
+    else
+        for part,original in pairs(savedCollisions) do
+            if part and part.Parent then
+                part.CanCollide = original
+            end
+        end
+        table.clear(savedCollisions)
+    end
+
+    return noclipEnabled
+end
+
+-- FLY
+local function removeFlyObjects()
+    local root = getRoot()
+    if not root then return end
+
+    local velocity = root:FindFirstChild("EscapeFlyVelocity")
+    if velocity then velocity:Destroy() end
+
+    local attachment = root:FindFirstChild("EscapeFlyAttachment")
+    if attachment then attachment:Destroy() end
+end
+
+local function setFly(enabled)
+    flyEnabled = enabled
+
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+    end
+
+    removeFlyObjects()
+
+    local humanoid = getHumanoid()
+    local root = getRoot()
+
+    if not enabled then
+        if humanoid then humanoid.AutoRotate = true end
+        return false
+    end
+
+    if not root or not humanoid then
+        flyEnabled = false
+        return false
+    end
+
+    local attachment = Instance.new("Attachment")
+    attachment.Name = "EscapeFlyAttachment"
+    attachment.Parent = root
+
+    local velocity = Instance.new("LinearVelocity")
+    velocity.Name = "EscapeFlyVelocity"
+    velocity.Attachment0 = attachment
+    velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+    velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+    velocity.MaxForce = 1000000
+    velocity.VectorVelocity = Vector3.zero
+    velocity.Parent = root
+
+    humanoid.AutoRotate = false
+
+    flyConnection = RunService.RenderStepped:Connect(function()
+        if not flyEnabled then return end
+
+        local currentHumanoid = getHumanoid()
+        local camera = Workspace.CurrentCamera
+
+        if not currentHumanoid or not camera then return end
+
+        local move = currentHumanoid.MoveDirection
+        local cameraLook = camera.CFrame.LookVector
+        local cameraRight = camera.CFrame.RightVector
+
+        local flatForward = Vector3.new(cameraLook.X,0,cameraLook.Z)
+        if flatForward.Magnitude < 0.001 then
+            flatForward = Vector3.new(0,0,-1)
+        else
+            flatForward = flatForward.Unit
+        end
+
+        local flatRight = Vector3.new(cameraRight.X,0,cameraRight.Z)
+        if flatRight.Magnitude > 0.001 then
+            flatRight = flatRight.Unit
+        end
+
+        local forwardAmount = move:Dot(flatForward)
+        local sideAmount = move:Dot(flatRight)
+
+        local desired = cameraLook * forwardAmount + flatRight * sideAmount
+
+        if desired.Magnitude > 1 then
+            desired = desired.Unit
+        end
+
+        velocity.VectorVelocity = desired * 45
+    end)
+
+    return true
+end
+
+-- INFINITE JUMP
+local function setInfJump(enabled)
+    infJumpEnabled = enabled
+
+    if jumpConnection then
+        jumpConnection:Disconnect()
+        jumpConnection = nil
+    end
+
+    if enabled then
+        jumpConnection = UIS.JumpRequest:Connect(function()
+            local humanoid = getHumanoid()
+            if humanoid then
+                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end)
+    end
+
+    return infJumpEnabled
+end
+
+-- SPEED
+local function setSpeed(enabled)
+    speedEnabled = enabled
+
+    local humanoid = getHumanoid()
+    if humanoid then
+        humanoid.WalkSpeed = enabled and 32 or 16
+    end
+
+    return speedEnabled
+end
+
+-- PLAYER ESP
+local function removePlayerESP(target)
+    local objects = playerObjects[target]
+    if objects then
+        for _,obj in ipairs(objects) do
+            if obj and obj.Parent then obj:Destroy() end
+        end
+    end
+    playerObjects[target] = nil
+end
+
+local function addPlayerESP(target)
+    if target == player or not playerESPEnabled then return end
+
+    removePlayerESP(target)
+
+    local char = target.Character
+    if not char then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "EscapePlayerHighlight"
+    highlight.Adornee = char
+    highlight.FillColor = TEXT
+    highlight.OutlineColor = TEXT
+    highlight.FillTransparency = 0.9
+    highlight.Parent = char
+
+    local objects = {highlight}
+    local head = char:FindFirstChild("Head")
+
+    if head then
+        local billboard = Instance.new("BillboardGui")
+        billboard.Name = "EscapePlayerName"
+        billboard.Adornee = head
+        billboard.Size = UDim2.fromOffset(140,24)
+        billboard.StudsOffset = Vector3.new(0,2.5,0)
+        billboard.AlwaysOnTop = true
+        billboard.Parent = char
+
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.fromScale(1,1)
+        label.BackgroundTransparency = 1
+        label.Text = target.DisplayName
+        label.TextColor3 = TEXT
+        label.TextStrokeTransparency = 0.2
+        label.Font = Enum.Font.GothamBold
+        label.TextSize = 12
+        label.Parent = billboard
+
+        table.insert(objects,billboard)
+    end
+
+    playerObjects[target] = objects
+end
+
+local function setPlayerESP(enabled)
+    playerESPEnabled = enabled
+
+    if enabled then
+        for _,target in ipairs(Players:GetPlayers()) do
+            addPlayerESP(target)
+        end
+    else
+        for target in pairs(playerObjects) do
+            removePlayerESP(target)
+        end
+    end
+
+    return playerESPEnabled
+end
+
+local function connectPlayer(target)
+    if target == player then return end
+
+    target.CharacterAdded:Connect(function()
+        task.wait(1)
+        if playerESPEnabled then addPlayerESP(target) end
+    end)
+
+    if playerESPEnabled then addPlayerESP(target) end
+end
+
+Players.PlayerAdded:Connect(connectPlayer)
+Players.PlayerRemoving:Connect(removePlayerESP)
+
+for _,target in ipairs(Players:GetPlayers()) do
+    connectPlayer(target)
+end
+
+-- ESP MONEY
+-- Searches ALL Workspace descendants.
+-- Detects actual Bills objects and enabled StealCash prompts.
+
+local function getParts(instance)
+    local parts = {}
+
+    if instance:IsA("BasePart") then
+        table.insert(parts,instance)
+    else
+        for _,obj in ipairs(instance:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                table.insert(parts,obj)
+            end
+        end
+    end
+
+    return parts
+end
+
+local function getPromptPart(prompt)
+    local current = prompt.Parent
+
+    while current and current ~= Workspace do
+        if current:IsA("BasePart") then
+            return current
+        end
+        current = current.Parent
+    end
+
+    return nil
+end
+
+local function isPartVisible(part)
+    if not part or not part.Parent then return false end
+    if part.Transparency >= 1 then return false end
+    if part.LocalTransparencyModifier >= 1 then return false end
+
+    local camera = Workspace.CurrentCamera
+    if not camera then return false end
+
+    local screenPosition, onScreen =
+        camera:WorldToViewportPoint(part.Position)
+
+    if not onScreen or screenPosition.Z <= 0 then
+        return false
+    end
+
+    return true
+end
+
+local function getVisiblePart(instance)
+    for _,part in ipairs(getParts(instance)) do
+        if isPartVisible(part) then
+            return part
+        end
+    end
+    return nil
+end
+
+local function findAllMoneyTargets()
+    local found = {}
+    local seen = {}
+
+    for _,obj in ipairs(Workspace:GetDescendants()) do
+
+        -- Actual Bills object anywhere in Workspace
+        if obj.Name == "Bills" then
+            local part = getVisiblePart(obj)
+
+            if part and not seen[obj] then
+                seen[obj] = true
+
+                table.insert(found,{
+                    instance = obj,
+                    part = part,
+                    label = "BILLS"
+                })
+            end
+        end
+
+        -- Actual enabled StealCash prompt anywhere in Workspace
+        if obj:IsA("ProximityPrompt")
+            and obj.Name == "StealCash"
+            and obj.Enabled then
+
+            local part = getPromptPart(obj)
+
+            if part and isPartVisible(part) and not seen[obj] then
+                seen[obj] = true
+
+                table.insert(found,{
+                    instance = obj,
+                    part = part,
+                    label = "STEALCASH"
+                })
+            end
+        end
+    end
+
+    table.sort(found,function(a,b)
+        return a.instance:GetFullName() < b.instance:GetFullName()
+    end)
+
+    return found
+end
+
+local function removeMoneyObject(instance)
+    local objects = moneyObjects[instance]
+
+    if objects then
+        for _,obj in ipairs(objects) do
+            if obj and obj.Parent then
+                obj:Destroy()
+            end
+        end
+    end
+
+    moneyObjects[instance] = nil
+end
+
+local function addMoneyObject(target)
+    local instance = target.instance
+    local part = getVisiblePart(instance)
+
+    if not part then return end
+
+    if moneyObjects[instance] then
+        local oldPart = moneyObjects[instance].part
+
+        if oldPart == part then return end
+        removeMoneyObject(instance)
+    end
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "EscapeMoneyESP"
+    billboard.Adornee = part
+    billboard.Size = UDim2.fromOffset(135,27)
+    billboard.StudsOffset = Vector3.new(0,2.5,0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = playerGui
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromScale(1,1)
+    label.BackgroundColor3 = BLACK
+    label.BackgroundTransparency = 0.12
+    label.Text = target.label.." DETECTED"
+    label.TextColor3 = Color3.fromRGB(255,255,255)
+    label.TextStrokeTransparency = 0
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 10
+    label.Parent = billboard
+
+    Instance.new("UICorner",label).CornerRadius = UDim.new(0,5)
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "EscapeMoneyHighlight"
+    highlight.Adornee = instance
+    highlight.FillColor = Color3.fromRGB(255,255,255)
+    highlight.OutlineColor = Color3.fromRGB(255,255,255)
+    highlight.FillTransparency = 0.88
+    highlight.Parent = gui
+
+    moneyObjects[instance] = {
+        billboard,
+        highlight,
+        part = part
+    }
+end
+
+local function clearMoneyESP()
+    for instance in pairs(moneyObjects) do
+        removeMoneyObject(instance)
+    end
+end
+
+-- CASH LIST UI
+local moneyRow = Instance.new("Frame")
+moneyRow.Size = UDim2.new(1,0,0,34)
+moneyRow.BackgroundTransparency = 1
+moneyRow.LayoutOrder = 2
+moneyRow.Parent = mainPage
+
+local moneyToggle = Instance.new("TextButton")
+moneyToggle.Size = UDim2.new(1,-38,1,0)
+moneyToggle.BackgroundColor3 = BUTTON
+moneyToggle.Text = "ESP MONEY : OFF"
+moneyToggle.TextColor3 = TEXT
+moneyToggle.Font = Enum.Font.GothamBold
+moneyToggle.TextSize = 11
+moneyToggle.Parent = moneyRow
+Instance.new("UICorner",moneyToggle).CornerRadius = UDim.new(0,5)
+
+local arrow = Instance.new("TextButton")
+arrow.Size = UDim2.fromOffset(32,34)
+arrow.Position = UDim2.new(1,-32,0,0)
+arrow.BackgroundColor3 = BUTTON
+arrow.Text = "▼"
+arrow.TextColor3 = TEXT
+arrow.Font = Enum.Font.GothamBold
+arrow.TextSize = 12
+arrow.Parent = moneyRow
+Instance.new("UICorner",arrow).CornerRadius = UDim.new(0,5)
+
+local listHolder = Instance.new("Frame")
+listHolder.Size = UDim2.new(1,0,0,0)
+listHolder.BackgroundColor3 = PANEL
+listHolder.BorderSizePixel = 0
+listHolder.ClipsDescendants = true
+listHolder.LayoutOrder = 3
+listHolder.Parent = mainPage
+Instance.new("UICorner",listHolder).CornerRadius = UDim.new(0,5)
+
+local moneyList = Instance.new("ScrollingFrame")
+moneyList.Size = UDim2.new(1,-8,1,-8)
+moneyList.Position = UDim2.fromOffset(4,4)
+moneyList.BackgroundTransparency = 1
+moneyList.BorderSizePixel = 0
+moneyList.ScrollBarThickness = 3
+moneyList.ScrollBarImageColor3 = MUTED
+moneyList.CanvasSize = UDim2.new(0,0,0,0)
+moneyList.Parent = listHolder
+
+local moneyLayout = Instance.new("UIListLayout")
+moneyLayout.Padding = UDim.new(0,4)
+moneyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+moneyLayout.Parent = moneyList
+
+local function updateMoneyList()
+    for _,child in ipairs(moneyList:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+
+    for index,target in ipairs(moneyTargets) do
+        local button = makeButton(
+            moneyList,
+            target.label.." "..index.."  >  TP",
+            function()
+                local part = getVisiblePart(target.instance)
+                local root = getRoot()
+
+                if part and root then
+                    root.CFrame = CFrame.new(
+                        part.Position + part.CFrame.RightVector * 4
+                        + Vector3.new(0,2,0)
+                    )
+                end
+            end,
+            30
+        )
+
+        button.LayoutOrder = index
+    end
+
+    moneyList.CanvasSize = UDim2.new(
+        0,0,0,moneyLayout.AbsoluteContentSize.Y+5
+    )
+end
+
+moneyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    moneyList.CanvasSize = UDim2.new(
+        0,0,0,moneyLayout.AbsoluteContentSize.Y+5
+    )
+end)
+
+local function sameTargets(a,b)
+    if #a ~= #b then return false end
+
+    for i,target in ipairs(a) do
+        if b[i].instance ~= target.instance then
+            return false
+        end
+    end
+
+    return true
+end
+
+local function refreshMoneyESP()
+    local found = findAllMoneyTargets()
+
+    if not sameTargets(found,moneyTargets) then
+        moneyTargets = found
+
+        if moneyListOpen then
+            updateMoneyList()
+        end
+    else
+        moneyTargets = found
+    end
+
+    if moneyESPEnabled then
+        local foundSet = {}
+
+        for _,target in ipairs(found) do
+            foundSet[target.instance] = true
+            addMoneyObject(target)
+        end
+
+        for instance in pairs(moneyObjects) do
+            if not foundSet[instance] then
+                removeMoneyObject(instance)
+            end
+        end
+    end
+end
+
+local function setMoneyESP(enabled)
+    moneyESPEnabled = enabled
+
+    if enabled then
+        refreshMoneyESP()
+    else
+        clearMoneyESP()
+    end
+
+    return moneyESPEnabled
+end
+
+moneyToggle.MouseButton1Click:Connect(function()
+    local enabled = setMoneyESP(not moneyESPEnabled)
+
+    moneyToggle.Text = "ESP MONEY : "..(enabled and "ON" or "OFF")
+    moneyToggle.BackgroundColor3 = enabled and BUTTON_ON or BUTTON
+end)
+
+arrow.MouseButton1Click:Connect(function()
+    moneyListOpen = not moneyListOpen
+    arrow.Text = moneyListOpen and "▲" or "▼"
+
+    listHolder.Size = UDim2.new(
+        1,0,0,moneyListOpen and 105 or 0
+    )
+
+    if moneyListOpen then
+        refreshMoneyESP()
+        updateMoneyList()
+    end
+
+    updateMainCanvas()
+end)
+
+-- TOGGLE GRID
+local function makeToggle(label,callback,order)
+    local button = makeButton(grid,label.." : OFF",nil,35)
+    button.LayoutOrder = order
+
+    button.MouseButton1Click:Connect(function()
+        local enabled = callback()
+
+        button.Text = label.." : "..(enabled and "ON" or "OFF")
+        button.BackgroundColor3 = enabled and BUTTON_ON or BUTTON
+    end)
+
+    return button
+end
+
+makeToggle("NOCLIP",function()
+    return setNoclip(not noclipEnabled)
+end,1)
+
+makeToggle("FLY",function()
+    return setFly(not flyEnabled)
+end,2)
+
+makeToggle("INFJUMP",function()
+    return setInfJump(not infJumpEnabled)
+end,3)
+
+makeToggle("SPEED",function()
+    return setSpeed(not speedEnabled)
+end,4)
+
+makeToggle("ESP PLAYERS",function()
+    return setPlayerESP(not playerESPEnabled)
+end,5)
+
+-- VESPERTPS
+local tpLayout = Instance.new("UIListLayout")
+tpLayout.Padding = UDim.new(0,8)
+tpLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tpLayout.Parent = tpPage
+
+local locations = {
+    {
+        "POLICE UNIFORM",
+        Vector3.new(91.07701110839844,9.299997329711914,-127.80925750732422)
+    },
+    {
+        "VANMONEY",
+        Vector3.new(48.33638381958008,11.37249755859375,97.1065444946289)
+    },
+    {
+        "DRILL ROOM",
+        Vector3.new(-109.08738708496094,9.299997329711914,99.81954956054688)
+    },
+    {
+        "SHOP",
+        Vector3.new(-38.980751037597656,9.299997329711914,-12.243943214416504)
+    }
+}
+
+for index,location in ipairs(locations) do
+    local button = makeButton(
+        tpPage,
+        location[1].."   >   GO",
+        function()
+            local char = getCharacter()
+            if char then
+                char:PivotTo(CFrame.new(location[2]))
+            end
+        end,
+        42
+    )
+
+    button.LayoutOrder = index
+end
+
+tpLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    tpPage.CanvasSize = UDim2.new(
+        0,0,0,tpLayout.AbsoluteContentSize.Y+10
+    )
+end)
+
+tpPage.CanvasSize = UDim2.new(0,0,0,200)
+
+-- SMALL REOPEN ICON
+local reopen = Instance.new("TextButton")
+reopen.Name = "ReopenEscape"
+reopen.Size = UDim2.fromOffset(38,38)
+reopen.Position = UDim2.new(0.5,-19,0,8)
+reopen.BackgroundColor3 = BLACK
+reopen.Text = "☠️"
+reopen.TextColor3 = TEXT
+reopen.Font = Enum.Font.GothamBold
+reopen.TextSize = 21
+reopen.Visible = false
+reopen.Active = true
+reopen.Draggable = true
+reopen.Parent = gui
+
+Instance.new("UICorner",reopen).CornerRadius = UDim.new(0,5)
+
+local reopenStroke = Instance.new("UIStroke")
+reopenStroke.Color = MUTED
+reopenStroke.Thickness = 1
+reopenStroke.Parent = reopen
+
+close.MouseButton1Click:Connect(function()
+    main.Visible = false
+    reopen.Visible = true
+end)
+
+reopen.MouseButton1Click:Connect(function()
+    main.Visible = true
+    reopen.Visible = false
+end)
+
+-- RESPAWN SUPPORT
+player.CharacterAdded:Connect(function()
+    task.wait(1)
+
+    local humanoid = getHumanoid()
+
+    if speedEnabled and humanoid then
+        humanoid.WalkSpeed = 32
+    end
+
+    if noclipEnabled then
+        setNoclip(true)
+    end
+
+    if flyEnabled then
+        setFly(true)
+    end
+
+    if playerESPEnabled then
+        for _,target in ipairs(Players:GetPlayers()) do
+            if target ~= player then
+                addPlayerESP(target)
+            end
+        end
+    end
+end)
+
+-- CONTINUOUS SCAN
+task.spawn(function()
+    while gui.Parent do
+        refreshMoneyESP()
+        task.wait(0.5)
+    end
+end)
+
+updateMainCanvas()
+
+print("ESCAPE V6 loaded successfully.")
