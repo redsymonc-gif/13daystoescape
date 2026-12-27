@@ -1,0 +1,51 @@
+-- CENIZA ESCAPE
+-- LocalScript inside StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "CenizaEscape"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(190, 115)
+frame.Position = UDim2.new(0.5, -95, 0.5, -57)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 9)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 32)
+title.BackgroundTransparency = 1
+title.Text = "CENIZA ESCAPE"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 15
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+local go = Instance.new("TextButton")
+go.Size = UDim2.new(1, -20, 0, 55)
+go.Position = UDim2.new(0, 10, 0, 43)
+go.BackgroundColor3 = Color3.fromRGB(30, 190, 75)
+go.Text = "GO"
+go.TextColor3 = Color3.new(1, 1, 1)
+go.TextSize = 22
+go.Font = Enum.Font.GothamBold
+go.Parent = frame
+
+Instance.new("UICorner", go).CornerRadius = UDim.new(0, 8)
+
+go.MouseButton1Click:Connect(function()
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+
+    if root then
+        root.CFrame = CFrame.new(178.16534423828125, 8.30000114440918, 29.66901969909668)
+    end
+end)
