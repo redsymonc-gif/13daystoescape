@@ -1,0 +1,102 @@
+-- VΛELIS HUB
+-- AUTO ESCAPE | ONE FILE
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+-- DESTINATION
+local DESTINATION = Vector3.new(
+    178.16534423828125,
+    8.30000114440918,
+    29.66901969909668
+)
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "VAELIS_AUTO_ESCAPE"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- MAIN FRAME
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(230, 145)
+frame.Position = UDim2.new(0.5, -115, 0.5, -72)
+frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = frame
+
+-- DRAGGING
+local dragging = false
+local dragStart
+local startPos
+
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 48)
+title.BackgroundTransparency = 1
+title.Text = "AUTO ESCAPE"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 17
+title.Parent = frame
+
+-- GO BUTTON
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(1, -30, 0, 43)
+button.Position = UDim2.new(0, 15, 0, 75)
+button.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+button.Text = "GO"
+button.TextColor3 = Color3.fromRGB(10, 10, 10)
+button.Font = Enum.Font.GothamBold
+button.TextSize = 16
+button.Parent = frame
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 8)
+buttonCorner.Parent = button
+
+-- TELEPORT
+button.MouseButton1Click:Connect(function()
+    local character = player.Character
+
+    if character then
+        character:PivotTo(CFrame.new(DESTINATION))
+    end
+end)
